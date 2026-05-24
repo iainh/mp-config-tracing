@@ -1,0 +1,14 @@
+[package]
+name = "mp-config-tracing"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "tracing-subscriber setup from mp-config configuration."
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+keywords = ["config", "microprofile", "tracing", "logging"]
+categories = ["config", "development-tools::debugging"]
+
+[dependencies]
+mp-config = { version = "0.1.0", path = "../mp-config" }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
