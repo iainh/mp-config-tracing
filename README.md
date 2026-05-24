@@ -8,11 +8,14 @@ enabled = true
 filter = "info,mp_playground=debug"
 format = "compact"
 target = true
+level = true
 thread-ids = false
 thread-names = false
 file = false
 line-number = false
 ansi = true
+ansi-sanitization = true
+time = true
 ```
 
 ```rust

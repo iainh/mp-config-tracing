@@ -58,6 +58,9 @@ pub struct TracingConfig {
     /// Include tracing targets in formatted output.
     #[config(default = "true")]
     pub target: bool,
+    /// Include event levels in formatted output.
+    #[config(default = "true")]
+    pub level: bool,
     /// Include thread IDs in formatted output.
     #[config(default = "false")]
     pub thread_ids: bool,
@@ -73,6 +76,12 @@ pub struct TracingConfig {
     /// Use ANSI colours in formatted output.
     #[config(default = "true")]
     pub ansi: bool,
+    /// Sanitize ANSI control characters in formatted output.
+    #[config(default = "true")]
+    pub ansi_sanitization: bool,
+    /// Include timestamps in formatted output.
+    #[config(default = "true")]
+    pub time: bool,
     /// Emit span lifecycle events.
     #[config(default = "none")]
     pub span_events: SpanEvents,
@@ -110,18 +119,30 @@ impl TracingConfig {
         let base = tracing_subscriber::fmt()
             .with_env_filter(env_filter)
             .with_target(self.target)
+            .with_level(self.level)
             .with_thread_ids(self.thread_ids)
             .with_thread_names(self.thread_names)
             .with_file(self.file)
             .with_line_number(self.line_number)
             .with_ansi(self.ansi)
+            .with_ansi_sanitization(self.ansi_sanitization)
             .with_span_events(self.span_events.into_fmt_span());
 
-        match self.format {
-            LoggingFormat::Compact => base.compact().try_init(),
-            LoggingFormat::Full => base.try_init(),
-            LoggingFormat::Pretty => base.pretty().try_init(),
-            LoggingFormat::Json => base.json().try_init(),
+        if self.time {
+            match self.format {
+                LoggingFormat::Compact => base.compact().try_init(),
+                LoggingFormat::Full => base.try_init(),
+                LoggingFormat::Pretty => base.pretty().try_init(),
+                LoggingFormat::Json => base.json().try_init(),
+            }
+        } else {
+            let base = base.without_time();
+            match self.format {
+                LoggingFormat::Compact => base.compact().try_init(),
+                LoggingFormat::Full => base.try_init(),
+                LoggingFormat::Pretty => base.pretty().try_init(),
+                LoggingFormat::Json => base.json().try_init(),
+            }
         }
         .map_err(TracingConfigError::Init)
     }
@@ -223,11 +244,14 @@ mod tests {
                 filter: "info".to_owned(),
                 format: LoggingFormat::Compact,
                 target: true,
+                level: true,
                 thread_ids: false,
                 thread_names: false,
                 file: false,
                 line_number: false,
                 ansi: true,
+                ansi_sanitization: true,
+                time: true,
                 span_events: SpanEvents::None,
             }
         );
@@ -242,11 +266,14 @@ mod tests {
                     .with("logging.filter", "debug,hyper=info")
                     .with("logging.format", "json")
                     .with("logging.target", "false")
+                    .with("logging.level", "false")
                     .with("logging.thread-ids", "true")
                     .with("logging.thread-names", "true")
                     .with("logging.file", "true")
                     .with("logging.line-number", "true")
                     .with("logging.ansi", "false")
+                    .with("logging.ansi-sanitization", "false")
+                    .with("logging.time", "false")
                     .with("logging.span-events", "close"),
             )
             .build();
@@ -256,11 +283,14 @@ mod tests {
         assert_eq!(logging.filter, "debug,hyper=info");
         assert_eq!(logging.format, LoggingFormat::Json);
         assert!(!logging.target);
+        assert!(!logging.level);
         assert!(logging.thread_ids);
         assert!(logging.thread_names);
         assert!(logging.file);
         assert!(logging.line_number);
         assert!(!logging.ansi);
+        assert!(!logging.ansi_sanitization);
+        assert!(!logging.time);
         assert_eq!(logging.span_events, SpanEvents::Close);
         logging.env_filter().unwrap();
     }
